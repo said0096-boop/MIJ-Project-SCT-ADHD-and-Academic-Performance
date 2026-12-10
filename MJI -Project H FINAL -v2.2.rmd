@@ -1,0 +1,193 @@
+---
+title: "MIJ Project H "
+author: "Mohamud Said, Ibrahim Ismail, Jacob S"
+date: "2026-11-29"
+output: html_document
+---
+
+    - Start of Mohamud work - - -
+
+Set up libraries + data
+
+```{r}
+library(readr)
+library(dplyr)
+```
+
+```{r}
+library(tidyr)
+library(ggplot2)
+```
+
+```{r}
+cleanSCTdat <- read_csv("Copy of SCT Data.csv")
+```
+
+— DATA CLEANING —
+
+Removing non-relevant data.
+***We created a new data set called alteredSCTDat to keep only the variables that are relevant to our analysis without changing the original data set. This includes ppt ID, SCT status, ADHD status, rater information, ACE scores, demographics.
+
+```{r}
+alteredSCTDat <- cleanSCTdat |> select(ID, Group, 'ADHD (Y/N)',Rater, num_range("ace", 1:34), starts_with("dem")) 
+```
+
+renaming columns to better names
+
+```{r}
+colnames(alteredSCTDat)[2] <- "SCT"
+colnames(alteredSCTDat)[3] <- "ADHD"
+```
+
+Renaming answers to bettter names
+***we change sct status to yes or no so we can combine it 
+with adhd status and separate ppts into 4 groups. Ppts in the SCT group are labeled yes, Ppts in the comparison group are labeled no and any other groups are marked as NA
+
+```{r}
+alteredSCTDat$SCT <- ifelse(alteredSCTDat$SCT == "Comparison", "no", ifelse(alteredSCTDat$SCT == "SCT", "yes", NA))
+```
+
+mutate to make a third column that places
+*** we create a new column called group to compare average ACE scores between ppts with sct only | Adhd only | Both | | Neither |
+this allows us to compare the average ACE scores and determine whether academic performance differs based on SCT and ADHD status
+
+```{r}
+alteredSCTDat <- alteredSCTDat |> mutate(group = 
+               ifelse(
+                 SCT== "yes" & ADHD == "yes", "SCTandADHD",
+                  ifelse(
+                    SCT== "yes" & ADHD == "no", "SCT",
+                    ifelse(
+                      SCT== "no" & ADHD == "yes", "ADHD",
+                      ifelse(
+                        SCT== "no" & ADHD == "no", "Neither", NA
+                      )
+                    )
+                  )
+                 )
+                )
+
+#god i hate if else statements. 
+```
+
+    - End of Mohamud work - - -
+    - Start of ii work - - -
+
+```{r}
+alteredSCTDat <- alteredSCTDat[-(200:207), ]
+```
+
+Left to right explanation of code (L2RE): In the altered SCT DAT, using the altered SCT DAT data, remove 200 through 207 on the x-axis (rows 200-207)
+
+***we did this because these rows had missing or incomplete data so we chose to ommit it 
+
+```{r}
+alteredSCTDat <- alteredSCTDat |>
+  dplyr::mutate(
+    dplyr::across(ace1:ace34, ~ dplyr::recode(
+      as.character(.x),
+      "far below" = 1,
+      "below" = 2,
+      "grade level" = 3,
+      "above" = 4,
+      "far above" = 5,
+      .default = NA_real_
+    ) |> as.integer())
+  )
+```
+
+L2RE: In the altered SCT DAT, using the altered SCT DAT data, mutate the data across columns ACE1 through ACE34 in the following way. Recode far below into 1, below into 2, etc. Anything else NA_real and make em all integers.
+
+```{r}
+alteredSCTDat$aceMean <- rowMeans(alteredSCTDat[, 5:38], na.rm = TRUE)
+```
+
+L2RE: In the altered SCT DAT, make a column called aceMean and in it, have each row put the mean value of columns 5 through 38 in the altered SCT dat. remove na values.
+
+```{r}
+alteredSCTDat$group <- as.factor(alteredSCTDat$group)
+
+aceAnova <- aov(aceMean ~ group, data = alteredSCTDat)
+summary(aceAnova)
+```
+
+L2RE: Make the the ‘group’ column from the alteredSCTDat as Categorical (for independent variable) Naming it Ace Anova, do an ANOVA where you predict Ace mean from group, from the altered SCT dat, and now summarize.
+
+```{r}
+library(ggplot2)
+
+ggplot(alteredSCTDat, aes(x = group, y = aceMean)) +
+  stat_summary(fun = mean, geom = "bar", na.rm = TRUE) +
+  labs(x = "Group", y = "Mean ACE Score")
+```
+
+L2RE: Using gg plot and the altered SCT dat, and setting the X axis to the group and the ace mean on the Y axis, do a bar graph where the mean values of each group are graphed. have not available values removed. label the Xaxis with group and Y axis with mean ace score
+
+
+*** plan for remaining analyses
+We have already written code for our one way anova and bar graph, we still need to verify our assumptions for our anova, calculate descriptive stats and interpret our results. If applicable we will run a tukey HSD post hoc test to determine which groups are significantly different from one another as we spoke about in our secondary data preregistration
+
+```{r}
+alteredSCTDat|>
+  group_by()
+```
+
+```{r}
+alteredSCTDat$income <- ifelse(alteredSCTDat$dem14_p == 13, 0, alteredSCTDat$dem14_p)
+```
+
+```
+
+
+
+```{r}
+```{r}
+
+sesModel <- lm(aceMean ~ group * income, data = alteredSCTDat)
+
+anova(sesModel)
+summary(sesModel)
+```
+```
+
+
+```{r}
+```{r}
+
+
+
+gradeModel <- lm(aceMean ~ group * dem27_p, data = alteredSCTDat)
+anova(gradeModel)
+summary(gradeModel)
+```
+
+```{r}
+anova(lm(aceMean ~ group * dem14_p, data = alteredSCTDat))
+```
+```{r}
+library(tidyverse)
+```
+
+```{r}
+library(tidyverse)
+install.packages("jtools")
+library(jtools)
+```
+
+```{r}
+ggplot(alteredSCTDat, aes(y= aceMean, x= dem27_p , color = group, fill= group))+ geom_smooth( se = TRUE, method=lm, alpha = 0.10)+ coord_cartesian(ylim = c(2.0, 3.5))+ theme_classic()+ theme_apa( legend.pos = "bottom") + guides(fill="none")+labs(x= "Grade Level", y= "Mean ACE Score", color= "Diagnostic Group")
+
+```
+```{r}
+ggplot(alteredSCTDat, aes(y= aceMean, x= income, color = group, fill= group))+ geom_smooth(aes(group=group), se= TRUE, method=lm, alpha = 0.15) + theme_classic()+ theme_apa()+ theme(axis.text.x= element_text(angle=45, hjust =1), legend.position = "bottom") + guides(fill="none")+labs(x= "Household Income(SES)", y= "Mean ACE Score", color= "Diagnostic Group")
+```
+```{r}
+ggplot(alteredSCTDat, aes(x = group, y = aceMean, fill = group)) +
+  theme_apa(legend.pos="none")+
+  stat_summary(fun = mean, geom = "bar", na.rm = TRUE) +
+  labs(x = "Diagnostic Group", y = "Mean ACE Score") 
+
+```
+
+```
+
